@@ -1,0 +1,8 @@
+.env
+*firebase-adminsdk*.json
+__pycache__/
+*.pyc
+uploads/
+heatmaps/
+reports/
+*.keras
