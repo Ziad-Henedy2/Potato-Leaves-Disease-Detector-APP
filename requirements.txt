@@ -1,0 +1,10 @@
+flask
+flask-cors
+tensorflow
+numpy
+opencv-python-headless
+pillow
+google-generativeai
+supabase
+reportlab
+python-dotenv

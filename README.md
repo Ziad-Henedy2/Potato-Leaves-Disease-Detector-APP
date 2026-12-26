@@ -1,197 +1,81 @@
-# 🥔 Potato Leaf Disease Detector
+# Potato Leaf Disease Detector
 
-A cross-platform AI-powered mobile app that helps farmers detect and manage potato leaf diseases using deep learning.
+A mobile app that looks at a photo of a potato leaf and says which disease it has. It marks the part of the leaf the model based its answer on and can save the result as a PDF report.
 
-## 📱 About the Project
+My family grows potatoes, and that is where the idea came from. I built it alone as my graduation project at the Arab Open University (2024-2025), from the model to the app.
 
-Potatoes are vulnerable to several diseases which, if not caught early, can reduce yields and hurt farmers financially. This project presents a deep learning–based mobile application that detects five potato leaf conditions (Alternaria Solani, Insect Damage, Phytophthora Infestans, Virus, and Healthy) using:
-- ResNet for classification
-- Grad-CAM for infected area localization
-- Flutter for the mobile app
-- Firebase + Supabase for cloud integration
-- Flask API for ML inference & report generation
+| Pick a photo | Get the result |
+|---|---|
+| <img src="assets/upload_images.png" width="260"> | <img src="assets/resultscreen.png" width="260"> |
 
-## 🚀 Features
-- 🌱 Capture or upload potato leaf images
-- 🔍 Classify the disease type using ResNet
-- 🔥 Highlight affected regions using Grad-CAM
-- 📄 Generate detailed PDF reports
-- ☁️ Store and retrieve analysis history using Supabase
-- 🔐 User authentication with Firebase
-- 📱 Fully functional offline mode
+## Results
 
-## 🧠 AI Models Used
+The final model gets **95% of 1,110 test images** right. These are images it did not see during training.
 
-| Task | Model | Framework | Notes |
-|------|-------|-----------|-------|
-| Disease Classification | Modified ResNet-50 | TensorFlow | Trained using transfer learning and fine-tuning |
-| Localization | Grad-CAM | TensorFlow | Used instead of U-Net due to lack of masks |
+| Class | Precision | Recall | Test images |
+|---|---|---|---|
+| Alternaria solani | 1.00 | 0.98 | 420 |
+| Healthy | 0.93 | 0.92 | 256 |
+| Insect damage | 0.95 | 0.85 | 47 |
+| Phytophthora infestans | 0.97 | 0.99 | 235 |
+| Virus | 0.85 | 0.92 | 152 |
 
-## 🗂️ Dataset & Preprocessing
-- Sources: PlantVillage & local farms
-- Categories: Alternaria Solani, Phytophthora Infestans, Insect, Virus, Healthy
-- Steps:
-  - Image resizing to 256×256
-  - Normalization [0, 1]
-  - Augmentation (x5 per image)
+Virus is the weakest class: about 15% of the leaves it calls "virus" are something else. Insect damage has only 47 test images, so I would not read too much into that row.
 
-## 🧪 Testing Overview
+It took several rounds of training and fine-tuning to get here. All of them are in `models_file.ipynb`.
 
-| Layer | Tools/Methods |
-|-------|---------------|
-| Model Testing | Confusion matrix, fine-tuning |
-| API Testing | Postman + Flask error handling |
-| Load Testing | locust.io stress testing |
-| App Testing | Unit testing, UAT with farmers |
+## How it works
 
-## 🧱 System Architecture
+1. The Flutter app sends the photo to a Flask API.
+2. A ResNet-50 model, pre-trained on ImageNet and fine-tuned on leaf photos, picks one of the five classes.
+3. Grad-CAM shows which area of the leaf the model looked at.
+4. If the user asks for a report, the API puts the photo, the heatmap and a description of the disease (written by Gemini) in a PDF and stores it in Supabase.
 
-- Flutter App → Captures/Uploads image
-- Flask API → Classifies disease, generates Grad-CAM + report
-- Supabase → Stores profile, reports, history
-- Firebase Auth → Manages secure user login
+Firebase handles sign-in.
 
-## 🧑‍💻 Technologies Used
+![Architecture](assets/systemarchitecture.png)
 
-| Layer | Stack |
-|-------|-------|
-| Frontend | Flutter (Dart) |
-| Backend | Flask (Python) + TensorFlow |
-| Auth | Firebase Authentication |
-| Cloud Storage | Supabase (PostgreSQL + Storage) |
-| Model Training | Jupyter, Keras, Python, OpenCV |
-| Tools | StarUML, Visual Paradigm, Android Studio |
+## Data
 
-## 📊 Project Diagrams
+About 11,500 images in five classes, from PlantVillage and local farms: 8,794 for training (including augmented copies), 1,559 for validation and 1,110 for testing. Images are resized to 224 x 224.
 
-### 🔄 User Flow (Activity Diagram)
+I first planned to mark the infected area with a U-Net. That needs hand-drawn masks for every image, which I did not have, so I used Grad-CAM.
 
-The activity diagram shows the complete user flow from login to report generation:
+## Running it
 
-![User Activity Diagram](assets/activity.png)
-
-[View full Activity Diagram](assets/activity.png)
-
-### 👤 Use Case Diagram
-
-This diagram illustrates all possible interactions between users and the system:
-
-![Use Case Diagram](assets/usecase.png)
-
-[View full Use Case Diagram](assets/usecase.png)
-
-### 📐 Class Diagram
-
-The class diagram shows the object-oriented structure of the application:
-
-![Class Diagram](assets/class.png)
-
-[View full Class Diagram](assets/class.png)
-
-### ⏱️ Sequence Diagram
-
-This diagram demonstrates the sequence of interactions for disease detection:
-
-![Sequence Diagram](assets/sequence.png)
-
-[View full Sequence Diagram](assets/sequence.png)
-
-### 🏗️ Component Diagram
-
-Shows the main components and their interconnections:
-
-![Component Diagram](assets/systemarchitecture.png)
-
-[View full Component Diagram](assets/systemarchitecture.png)
-
-## 📅 Project Timeline
-
-Check out the Gantt Chart for all 51 project tasks across 2024–2025:
-
-![Gantt Chart](assets/GantChart.png)
-
-[View full Gantt Chart](assets/GantChart.png)
-
-
-## 📈 Agile Development Sprints
-
-| Sprint Range | Focus |
-|--------------|-------|
-| Sprint 1-2 | Environment setup, data gathering |
-| Sprint 3-5 | ResNet/Grad-CAM model training |
-| Sprint 6-7 | Flask API development |
-| Sprint 8-10 | Flutter frontend |
-| Sprint 11-12 | Auth + Supabase integration |
-| Sprint 13-15 | Testing & optimization |
-
-## 📱 App Screenshots
-
-Here are screenshots of the application in action:
-
-### Authentication Screens
-| Sign In | Sign Up |
-|---------|---------|
-| ![Sign In Screen](assets/signin.png) | ![Sign Up Screen](assets/signup.png) |
-
-### Main Navigation
-| Home Screen | Profile Page |
-|-------------|-------------|
-| ![Home Screen](assets/homescreen.png) | ![Profile Page](assets/profilescreen.png) |
-
-### Disease Classification Process
-| Classification Page | Classification Results |
-|---------------------|------------------------|
-| ![Classification Page](assets/upload_images.png) | ![Classification Results](assets/resultscreen.png) |
-
-### Disease categories
-| Alternaria Solani | Phytophthora Infestans | Insect Damage | Virus Disease |
-|-------------------|------------------------|---------------|---------------|
-| ![Alternaria](assets/alternaria_disease.png) | ![Phytophthora](assets/phytodisease.png) | ![Insect Damage](assets/insectdisease.png) | ![Virus](assets/virus_disease.png) |
-
-### Report Generation
-| Report Creation | About Screen |
-|-----------------|-------------|
-| ![Report Creation](assets/generate_report_screen.png) | ![About App](assets/about_app.png) |
-
-[View all screenshots](/assets)
-
-## 📦 Installation & Running Locally
-
-### Download Full App Package
-For convenience, you can download the complete application package (including all source code, models, and documentation) from:
-
-[📥 Download Full App Package (Google Drive)](https://drive.google.com/file/d/1QtigCiRq_Tib5ddvCstc6l-Sk-1BIBEy/view?usp=sharing)
-
-### Backend (Flask)
+The trained model is too large for this repository, so `potato_disease_final4.keras` has to be next to `app.py`. The notebook shows how it was trained.
 
 ```bash
-git clone https://github.com/ziadhenedy/potato-disease-backend.git
-cd backend
+git clone https://github.com/Ziad-Henedy2/Potato-Leaves-Disease-Detector-APP.git
+cd Potato-Leaves-Disease-Detector-APP
 pip install -r requirements.txt
+cp .env.example .env      # add your own Gemini and Supabase keys
 python app.py
 ```
 
-### Flutter App
+Then start the app. It expects the API on `10.0.2.2:5000`, which is how the Android emulator reaches your computer.
 
 ```bash
-git clone https://github.com/ziadhenedy/potato-disease-detector.git
-cd app
+cd flutter-app
 flutter pub get
 flutter run
 ```
 
-Configure supabaseUrl, anonKey, and Firebase in `/lib/core/config.dart`
+## What is in here
 
-## 📎 Future Enhancements
-- Add more crop types (tomato, cucumber)
-- Real-time disease tracking dashboard
-- Arabic localization
-- Offline model support (TensorFlow Lite)
+```
+app.py              Flask API: prediction, heatmap, PDF report
+models_file.ipynb   data preparation, training and evaluation
+flutter-app/        the mobile app
+assets/             screenshots and diagrams
+```
 
-## 📖 License
+The use case, class, sequence and activity diagrams are in `assets/`.
 
-This project is licensed under the MIT License.
+## What I would do next
 
-## 🙏 Acknowledgements
+- Run the model on the phone, because fields often have no signal
+- Collect more photos of insect damage and virus
+- Add Arabic
 
-Special thanks to Dr. Ramadan Babers for invaluable guidance, and to my family's potato farm for inspiring this real-world AI solution.
+Thanks to Dr. Ramadan Babers, who supervised the project.

@@ -8,11 +8,10 @@ import tensorflow as tf
 import datetime
 from tensorflow.keras.models import Model
 from tensorflow.keras.preprocessing import image
-import firebase_admin
-from firebase_admin import credentials, firestore
 from flask import Flask, request, jsonify
 from flask_cors import CORS
 from supabase import create_client
+from dotenv import load_dotenv
 from PIL import Image as PILImage
 #creating report needs
 import google.generativeai as genai
@@ -23,31 +22,22 @@ from reportlab.lib.enums import TA_CENTER
 from reportlab.lib.units import inch
 from reportlab.lib import colors
 
+load_dotenv()
+
 # Initialize Flask App
 app = Flask(__name__)
 CORS(app)  # Enable CORS
 
-# Initialize Firebase
-cred = credentials.Certificate("gradproject-34e48-firebase-adminsdk-fbsvc-a05078ffb8.json")
-firebase_admin.initialize_app(cred)
-db = firestore.client()
-
-# Configure Gemini AI
-
-genai.configure(api_key="AIzaSyC0fd07-c0Yqs0BXqwzBSo_q7sqPbNVpPA")
-
-models = genai.list_models()
-for model in models:
-    print(model.name)
-
+# Keys come from the environment (see .env.example), never from the code.
+genai.configure(api_key=os.environ["GEMINI_API_KEY"])
 
 # Load Model
 model2 = tf.keras.models.load_model("potato_disease_final4.keras")
 disease_classes = ["Alternaria Solani", "Healthy", "Insect Damage", "Phytophthora Infestans", "Virus"]
 
 # Initialize Supabase
-SUPABASE_URL = "https://eiriudtlrtygqxfdjchc.supabase.co"
-SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVpcml1ZHRscnR5Z3F4ZmRqY2hjIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc0MjU3MDg3NiwiZXhwIjoyMDU4MTQ2ODc2fQ.-gBPmAaBgyvPYQ7K6dcoqQL9SoEgC88rbMU6AxINSzs"
+SUPABASE_URL = os.environ["SUPABASE_URL"]
+SUPABASE_KEY = os.environ["SUPABASE_KEY"]
 supabase = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 def generate_heatmap(image_path, model, class_idx, layer_name="conv4_block6_out", alpha=0.5):
@@ -108,11 +98,12 @@ def get_disease_info(disease_name):
         response = model.generate_content(f"Provide information about {disease_name} in detail.")
         return response.text if hasattr(response, "text") else "No response generated."
     except Exception as e:
-        print(f"❌ Error in get_disease_info: {str(e)}")
+        print(f"Error in get_disease_info: {str(e)}")
         return "Error fetching disease information."
 
 
 def create_pdf(user_data, original_img, heatmap_img, disease_info, disease_name):
+    os.makedirs("reports", exist_ok=True)
     pdf_path = f"reports/{user_data['name']}_{datetime.datetime.now().timestamp()}.pdf"
     doc = SimpleDocTemplate(pdf_path, pagesize=letter,
                             rightMargin=40, leftMargin=40, topMargin=40, bottomMargin=30)
@@ -273,18 +264,11 @@ def predict():
 def generate_report():
     try:
         data = request.get_json()
-        print("✅ Received JSON:", data)  # Debugging
-        if "image_base64" in data:
-            print("Base64 Image (First 100 chars):", data["image_base64"][:100])
-        if "user_data" in data:
-            print("User Data:", data["user_data"])
-        # In generate_report route after generating paths:
 
         user_data = data["user_data"]
         disease_name = data["disease_name"]
         base64_image = data["image_base64"]
 
-        print(f"Debug: user_data received - {user_data}")
 
         # Decode and save image
         image_filename = f"uploaded_{user_data['name']}.jpg"
@@ -293,18 +277,15 @@ def generate_report():
 
         with open(image_path, "wb") as image_file:
             image_file.write(base64.b64decode(base64_image))
-        print(f"✅ Image saved at: {image_path}")
 
         # Generate heatmap
         try:
             disease_idx = disease_classes.index(disease_name)
             heatmap_path = generate_heatmap(image_path, model2, disease_idx)
-            print(f"✅ Heatmap generated: {heatmap_path}")
         except Exception as e:
-            print(f"❌ Error in generate_heatmap: {str(e)}")
+            print(f"Error in generate_heatmap: {str(e)}")
             return jsonify({"error": f"Heatmap generation failed: {str(e)}"}), 500
 
-        # ===== ADD THE VALIDATION HERE =====
         if not os.path.exists(heatmap_path):
             return jsonify({"error": "Heatmap image missing"}), 500
         if not os.path.exists(image_path):
@@ -313,32 +294,29 @@ def generate_report():
         # Get disease info
         try:
             disease_info = get_disease_info(disease_name)
-            print(f"✅ Disease info fetched: {disease_info}")
         except Exception as e:
-            print(f"❌ Error in get_disease_info: {str(e)}")
+            print(f"Error in get_disease_info: {str(e)}")
             return jsonify({"error": f"Disease info retrieval failed: {str(e)}"}), 500
 
         # Create PDF
         try:
             pdf_path = create_pdf(user_data, image_path, heatmap_path, disease_info, disease_name)
-            print(f"✅ PDF created: {pdf_path}")
         except Exception as e:
-            print(f"❌ Error in create_pdf: {str(e)}")
+            print(f"Error in create_pdf: {str(e)}")
             return jsonify({"error": f"PDF generation failed: {str(e)}"}), 500
 
         # Upload PDF to Supabase
         try:
             report_url = upload_to_supabase(pdf_path, data["user_id"])
-            print(f"✅ Report uploaded: {report_url}")
         except Exception as e:
-            print(f"❌ Error in upload_to_supabase: {str(e)}")
+            print(f"Error in upload_to_supabase: {str(e)}")
             return jsonify({"error": f"Upload to Supabase failed: {str(e)}"}), 500
 
         return jsonify({"report_url": report_url}), 200
 
     except Exception as e:
-        print(f"❌ General error: {str(e)}")
+        print(f"General error: {str(e)}")
         return jsonify({"error": str(e)}), 500
 
 if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000, debug=True)
+    app.run(host="0.0.0.0", port=5000)
